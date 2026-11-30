@@ -432,6 +432,9 @@ class UA extends EventManager {
    * 
    * Used for reconnection feature.
    */
+  @Deprecated(
+      'Unused since HighlanderSDK 1.66.0 (URSA-10410). Use reconnectTransport() '
+      'to get a fresh socket without unregistering. Will be removed.')
   Future<void> partialClose() async {
     logger.d('partialClose()');
 
