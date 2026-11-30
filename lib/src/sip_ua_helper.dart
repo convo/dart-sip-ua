@@ -40,6 +40,9 @@ class SIPUAHelper extends EventManager {
   /// Sets the logging level for the default logger. Has no effect if custom logger is supplied.
   set loggingLevel(Level loggingLevel) => Log.loggingLevel = loggingLevel;
 
+  /// The current UA, for tests.
+  UA? get debugUa => _ua;
+
   bool get registered {
     if (_ua != null) {
       return _ua!.isRegistered();
@@ -201,20 +204,36 @@ class SIPUAHelper extends EventManager {
     _settings.register_extra_headers = uaSettings.registerExtraHeaders;
 
     try {
-      _ua = UA(_settings, regCredentialsList);
+      final UA ua = UA(_settings, regCredentialsList);
+      _ua = ua;
+
+      // Registering again replaces the UA, and the replaced one keeps
+      // reporting while it stops: its un-REGISTER, a REGISTER stuck on a
+      // dropped socket failing with "Connection Error", its socket closing.
+      // None of that is about the current UA (URSA-10994).
+      bool isReplaced(String event) {
+        if (identical(ua, _ua)) return false;
+        logger.d('ignoring $event of a replaced UA');
+
+        return true;
+      }
+
       _ua!.on(EventSocketConnecting(), (EventSocketConnecting event) {
+        if (isReplaced('connecting')) return;
         logger.d('connecting => $event');
         _notifyTransportStateListeners(
             TransportState(TransportStateEnum.CONNECTING));
       });
 
       _ua!.on(EventSocketConnected(), (EventSocketConnected event) {
+        if (isReplaced('connected')) return;
         logger.d('connected => $event');
         _notifyTransportStateListeners(
             TransportState(TransportStateEnum.CONNECTED));
       });
 
       _ua!.on(EventSocketDisconnected(), (EventSocketDisconnected event) {
+        if (isReplaced('disconnected')) return;
         logger.d('disconnected => ${event.cause}');
         _notifyTransportStateListeners(TransportState(
             TransportStateEnum.DISCONNECTED,
@@ -222,6 +241,7 @@ class SIPUAHelper extends EventManager {
       });
 
       _ua!.on(EventRegistered(), (EventRegistered event) {
+        if (isReplaced('registered')) return;
         logger.d('registered => ${event.cause}');
         bool isAnyCallEstablished = _calls.values.any((Call c) => c.session.isEstablished());
 
@@ -238,6 +258,7 @@ class SIPUAHelper extends EventManager {
       });
 
       _ua!.on(EventUnregister(), (EventUnregister event) {
+        if (isReplaced('unregistered')) return;
         logger.d('unregistered => ${event.cause}');
         _registerState = RegistrationState(
             state: RegistrationStateEnum.UNREGISTERED, cause: event.cause);
@@ -245,6 +266,7 @@ class SIPUAHelper extends EventManager {
       });
 
       _ua!.on(EventRegistrationFailed(), (EventRegistrationFailed event) {
+        if (isReplaced('registrationFailed')) return;
         logger.d('registrationFailed => ${event.cause}');
         _registerState = RegistrationState(
             state: RegistrationStateEnum.REGISTRATION_FAILED,
@@ -278,6 +300,7 @@ class SIPUAHelper extends EventManager {
       });
 
       _ua!.on(EventRegistrationExpiring(), (EventRegistrationExpiring event) {
+        if (isReplaced('registrationExpiring')) return;
         logger.d('EventRegistrationExpiring => $event');
 
         if (_calls.isEmpty) {
