@@ -454,6 +454,32 @@ class UA extends EventManager {
     _transport!.forceSocketDisconnect();
   }
 
+  /// Drops the socket and opens a new one, keeping the sessions and the
+  /// registrators (URSA-10997).
+  ///
+  /// A browser keeps a WebSocket open when the network goes away, so the
+  /// transport can still look connected while every request written to it is
+  /// lost. Closing it makes the transport reconnect on its own, register again
+  /// and tell the sessions the transport is back.
+  void reconnectTransport() {
+    logger.d('reconnectTransport()');
+
+    if (_status == C.STATUS_USER_CLOSED || _transport == null) {
+      logger.d('reconnectTransport() | no transport to reconnect');
+
+      return;
+    }
+
+    // A transport that is down or connecting is already on its way back.
+    if (!_transport!.isConnected()) {
+      logger.d('reconnectTransport() | transport not connected, nothing to do');
+
+      return;
+    }
+
+    _transport!.forceSocketDisconnect();
+  }
+
   /**
    * Normalice a string into a valid SIP request URI
    * -param {String} target

@@ -295,6 +295,15 @@ class SIPUAHelper extends EventManager {
     }
   }
 
+  /// See [UA.reconnectTransport].
+  void reconnectTransport() {
+    if (_ua != null) {
+      _ua!.reconnectTransport();
+    } else {
+      logger.w('reconnectTransport called but _ua is null');
+    }
+  }
+
   Future<void> partialClose() async {
     if(_ua != null) {
       await _ua!.partialClose();
