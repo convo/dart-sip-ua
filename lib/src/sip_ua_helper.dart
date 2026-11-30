@@ -304,8 +304,13 @@ class SIPUAHelper extends EventManager {
     }
   }
 
+  /// See [UA.partialClose].
+  @Deprecated(
+      'Unused since HighlanderSDK 1.66.0 (URSA-10410). Use reconnectTransport() '
+      'to get a fresh socket without unregistering. Will be removed.')
   Future<void> partialClose() async {
     if(_ua != null) {
+      // ignore: deprecated_member_use_from_same_package
       await _ua!.partialClose();
     } else {
       logger.w('partial close called but _ua is null');
