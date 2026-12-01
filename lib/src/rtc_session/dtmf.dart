@@ -90,11 +90,17 @@ class DTMF extends EventManager {
         emit(EventOnFialed());
         emit(EventCallFailed(originator: 'remote', response: event.response));
       });
+      // A tone that never got an answer says nothing about the session:
+      // only report it, never end the call (URSA-10997, RFC 6086).
       handlers.on(EventOnRequestTimeout(), (EventOnRequestTimeout event) {
-        _session.onRequestTimeout();
+        logger.w('DTMF INFO request timeout, keeping the session');
+        _eventHandlers.emit(EventOnFialed());
+        emit(EventOnFialed());
       });
       handlers.on(EventOnTransportError(), (EventOnTransportError event) {
-        _session.onTransportError();
+        logger.w('DTMF INFO transport error, keeping the session');
+        _eventHandlers.emit(EventOnFialed());
+        emit(EventOnFialed());
       });
 
       handlers.on(EventOnDialogError(), (EventOnDialogError event) {

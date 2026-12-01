@@ -3,6 +3,7 @@ import '../constants.dart';
 import '../event_manager/event_manager.dart';
 import '../event_manager/internal_events.dart';
 import '../exceptions.dart' as Exceptions;
+import '../logger.dart';
 import '../rtc_session.dart' as rtc;
 import '../utils.dart' as utils;
 
@@ -50,11 +51,15 @@ class Info extends EventManager {
     handlers.on(EventOnErrorResponse(), (EventOnErrorResponse event) {
       emit(EventCallFailed(originator: 'remote', response: event.response));
     });
+    // An INFO that never got an answer says nothing about the session: only
+    // report it, never end the call (URSA-10997, RFC 6086).
     handlers.on(EventOnTransportError(), (EventOnTransportError event) {
-      _session.onTransportError();
+      logger.w('INFO transport error, keeping the session');
+      emit(EventCallFailed(originator: 'local'));
     });
     handlers.on(EventOnRequestTimeout(), (EventOnRequestTimeout event) {
-      _session.onRequestTimeout();
+      logger.w('INFO request timeout, keeping the session');
+      emit(EventCallFailed(originator: 'local'));
     });
     handlers.on(EventOnDialogError(), (EventOnDialogError event) {
       _session.onDialogError();
